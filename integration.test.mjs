@@ -7,7 +7,7 @@ import {join} from 'node:path';
 import {fileURLToPath} from 'node:url';
 const entry=fileURLToPath(new URL('./server.mjs',import.meta.url));
 async function start(dataDir){
- const child=spawn(process.execPath,[entry],{env:{...process.env,PORT:'0',HOST:'127.0.0.1',DATA_DIR:dataDir,APP_ENV:'prueba'},stdio:['ignore','pipe','pipe']});
+ const child=spawn(process.execPath,[entry],{env:{...process.env,PORT:'0',HOST:'127.0.0.1',DATA_DIR:dataDir,APP_ENV:'prueba',DATABASE_URL:''},stdio:['ignore','pipe','pipe']});
  const base=await new Promise((resolve,reject)=>{let out='';const timer=setTimeout(()=>reject(Error('Tiempo de inicio agotado')),10000);child.once('error',reject);child.once('exit',code=>{clearTimeout(timer);reject(Error('Servidor salió '+code));});child.stdout.on('data',chunk=>{out+=chunk;const match=out.match(/http:\/\/127\.0\.0\.1:\d+/);if(match){clearTimeout(timer);resolve(match[0]);}});});
  return {child,base};
 }
@@ -27,4 +27,3 @@ test('CRUD, validación, consultas parametrizadas y persistencia entre procesos'
  await t.test('Eliminar y devolver 404 en un recurso inexistente',async()=>{assert.equal((await fetch(base+'/api/tareas/'+id,{method:'DELETE'})).status,204);assert.equal((await fetch(base+'/api/tareas/'+id,opts('PATCH',{estado:'pendiente'}))).status,404);assert.equal((await(await fetch(base+'/api/tareas')).json()).length,0);});
  }finally{if(instance)await stop(instance.child);await rm(data,{recursive:true,force:true});}
 });
-  

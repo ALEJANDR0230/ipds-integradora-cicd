@@ -19,7 +19,10 @@ const server=http.createServer(async(req,res)=>{
  if(['POST','PATCH','DELETE'].includes(req.method)){
   if(req.headers['sec-fetch-site']==='cross-site'||(req.headers.origin&&new URL(req.headers.origin).host!==req.headers.host))return json(res,403,{error:'Origen no permitido'});
  }
- if(req.method==='GET'&&url.pathname==='/health'){await store.check();return json(res,200,{status:'ok',database,environment:process.env.APP_ENV||'local',version:'1.0.0'});}
+ if(req.method==='GET'&&url.pathname==='/health'){
+  await store.check();
+  return json(res,200,{status:'ok',database,environment:process.env.APP_ENV||'local',version:'1.0.0',revision:process.env.RENDER_GIT_COMMIT||'local'});
+ }
  if(url.pathname==='/api/tareas'&&req.method==='GET')return json(res,200,await store.list());
  if(url.pathname==='/api/tareas'&&req.method==='POST'){
   const input=await body(req);const titulo=typeof input?.titulo==='string'?input.titulo.trim():'';
