@@ -15,8 +15,17 @@ function render(){
  actions.append(select,del);row.append(content,actions);list.append(row);
  }
 }
-async function refresh(){tasks=await api('/api/tareas');render();}
+let pendingRefresh=0;
+async function refresh(){
+ const request=++pendingRefresh;
+ const next=await api('/api/tareas?orden='+encodeURIComponent($('order').value));
+ if(request!==pendingRefresh)return;
+ tasks=next;
+ render();
+}
 $('filter').addEventListener('change',render);
+$('order').addEventListener('change',async()=>{
+ try{await refresh();$('message').textContent='Orden actualizado.';}catch(error){$('message').textContent=error.message;}
+});
 $('task-form').addEventListener('submit',async e=>{e.preventDefault();const btn=e.target.querySelector('button');btn.disabled=true;try{await api('/api/tareas',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({titulo:$('titulo').value,materia:$('materia').value})});$('titulo').value='';$('filter').value='todas';await refresh();$('message').textContent='Tarea guardada en la base de datos.';$('titulo').focus();}catch(err){$('message').textContent=err.message;}finally{btn.disabled=false;}});
 try{const health=await api('/health');$('database').textContent='● '+(health.database==='postgresql'?'PostgreSQL':'SQLite');$('environment').textContent=health.environment+' · base de datos conectada';await refresh();}catch(e){$('environment').textContent='Sin conexión';$('message').textContent=e.message;}
-  

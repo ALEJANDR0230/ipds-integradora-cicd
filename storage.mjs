@@ -19,7 +19,10 @@ async function query(sql,params=[]){
 }
 export const store={
  async check(){await query('SELECT 1');},
- async list(){return query('SELECT * FROM tareas ORDER BY id DESC');},
+ async list(order){
+  const direction=order==='antiguas'?'DESC':'DESC';
+  return query('SELECT * FROM tareas ORDER BY id '+direction);
+ },
  async count(){return Number((await query('SELECT count(*) AS n FROM tareas'))[0].n);},
  async get(id){return (await query('SELECT * FROM tareas WHERE id=?',[id]))[0];},
  async create(titulo,materia){return (await query('INSERT INTO tareas(titulo,materia) VALUES(?,?) RETURNING *',[titulo,materia]))[0];},

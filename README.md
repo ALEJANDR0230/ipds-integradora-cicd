@@ -1,6 +1,6 @@
 # U3 Tareas · Práctica integradora IPDS
 
-Adaptación de [U3 Tareas](https://github.com/ALEJANDR0230/u3-infraestructura-tareas) para demostrar integración, entrega continua y monitoreo. El tablero permite registrar, consultar, actualizar y eliminar tareas de prueba.
+Adaptación de [U3 Tareas](https://github.com/ALEJANDR0230/u3-infraestructura-tareas) para demostrar integración, entrega continua y monitoreo. El tablero permite registrar, consultar, actualizar y eliminar tareas de prueba. El selector Ordenar permite mostrar las más recientes o las más antiguas. La API acepta `GET /api/tareas?orden=recientes` o `GET /api/tareas?orden=antiguas`.
 
 - Aplicación: https://ipds-integracion-tareas-alejandro.onrender.com/
 - Salud de la aplicación y de SQLite: https://ipds-integracion-tareas-alejandro.onrender.com/health

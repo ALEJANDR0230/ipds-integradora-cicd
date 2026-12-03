@@ -27,3 +27,37 @@ test('CRUD, validación, consultas parametrizadas y persistencia entre procesos'
  await t.test('Eliminar y devolver 404 en un recurso inexistente',async()=>{assert.equal((await fetch(base+'/api/tareas/'+id,{method:'DELETE'})).status,204);assert.equal((await fetch(base+'/api/tareas/'+id,opts('PATCH',{estado:'pendiente'}))).status,404);assert.equal((await(await fetch(base+'/api/tareas')).json()).length,0);});
  }finally{if(instance)await stop(instance.child);await rm(data,{recursive:true,force:true});}
 });
+
+test('Ordenar tareas por antigüedad y validar el parámetro',async t=>{
+ const data=await mkdtemp(join(tmpdir(),'u3-tareas-order-'));
+ let instance;
+ try{
+  instance=await start(data);
+  const endpoint=instance.base+'/api/tareas';
+  const first=await fetch(endpoint,opts('POST',{titulo:'Primera tarea'}));
+  const second=await fetch(endpoint,opts('POST',{titulo:'Segunda tarea'}));
+  assert.equal(first.status,201);
+  assert.equal(second.status,201);
+  const older=(await first.json()).id;
+  const newer=(await second.json()).id;
+
+  await t.test('Orden predeterminado y explícito, recientes primero',async()=>{
+   for(const path of [endpoint,endpoint+'?orden=recientes']){
+    const response=await fetch(path);
+    assert.equal(response.status,200);
+    assert.deepEqual((await response.json()).map(task=>task.id),[newer,older]);
+   }
+  });
+  await t.test('Orden ascendente, antiguas primero',async()=>{
+   const response=await fetch(endpoint+'?orden=antiguas');
+   assert.equal(response.status,200);
+   assert.deepEqual((await response.json()).map(task=>task.id),[older,newer]);
+  });
+  await t.test('Orden desconocido devuelve HTTP 400',async()=>{
+   assert.equal((await fetch(endpoint+'?orden=otro')).status,400);
+  });
+ }finally{
+  if(instance)await stop(instance.child);
+  await rm(data,{recursive:true,force:true});
+ }
+});

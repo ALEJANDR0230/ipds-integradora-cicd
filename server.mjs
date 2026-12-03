@@ -23,7 +23,11 @@ const server=http.createServer(async(req,res)=>{
   await store.check();
   return json(res,200,{status:'ok',database,environment:process.env.APP_ENV||'local',version:'1.0.0',revision:process.env.RENDER_GIT_COMMIT||'local'});
  }
- if(url.pathname==='/api/tareas'&&req.method==='GET')return json(res,200,await store.list());
+ if(url.pathname==='/api/tareas'&&req.method==='GET'){
+  const order=url.searchParams.get('orden')??'recientes';
+  if(!['recientes','antiguas'].includes(order))return json(res,400,{error:'Orden inválido'});
+  return json(res,200,await store.list(order));
+ }
  if(url.pathname==='/api/tareas'&&req.method==='POST'){
   const input=await body(req);const titulo=typeof input?.titulo==='string'?input.titulo.trim():'';
   const materia=typeof input?.materia==='string'?input.materia.trim():'Infraestructura';
