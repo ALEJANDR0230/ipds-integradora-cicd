@@ -20,7 +20,7 @@ async function query(sql,params=[]){
 export const store={
  async check(){await query('SELECT 1');},
  async list(order){
-  const direction=order==='antiguas'?'DESC':'DESC';
+  const direction=order==='antiguas'?'ASC':'DESC';
   return query('SELECT * FROM tareas ORDER BY id '+direction);
  },
  async count(){return Number((await query('SELECT count(*) AS n FROM tareas'))[0].n);},
