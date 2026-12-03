@@ -1,0 +1,86 @@
+name: Integración, entrega y monitoreo
+
+on:
+  push:
+    branches: [main, 'feat/**']
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+  schedule:
+    - cron: '17 */6 * * *'
+
+permissions:
+  contents: read
+
+jobs:
+  ci:
+    name: Pruebas y calidad
+    if: github.event_name == 'push' || github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - name: Descargar código
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Preparar Node.js 24
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24.14.0'
+      - name: Instalar dependencias
+        run: npm ci --ignore-scripts
+      - name: Analizar código con ESLint
+        id: lint
+        run: npm run lint
+      - name: Ejecutar pruebas automatizadas
+        id: tests
+        if: success() || steps.lint.outcome == 'failure'
+        run: |
+          set -o pipefail
+          npm test | tee ci-tests.log
+      - name: Publicar resumen
+        if: always()
+        env:
+          LINT: ${{ steps.lint.outcome }}
+          TESTS: ${{ steps.tests.outcome }}
+        run: |
+          {
+            echo '## Resultados de integración'
+            echo "- Revisión: ${GITHUB_SHA:0:7}"
+            echo "- Análisis estático (ESLint): **$LINT**"
+            echo "- Pruebas automatizadas: **$TESTS**"
+            if [ -f ci-tests.log ]; then
+              echo
+              echo '~~~text'
+              grep -E 'tests [0-9]+$|pass [0-9]+$|fail [0-9]+$' ci-tests.log || true
+              echo '~~~'
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  availability:
+    name: Disponibilidad en Render
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      HEALTH_URL: ${{ vars.HEALTH_URL || 'https://ipds-integracion-tareas-alejandro.onrender.com/health' }}
+    steps:
+      - name: Consultar la aplicación y registrar estado
+        run: |
+          response_file=$(mktemp)
+          trap 'rm -f "$response_file"' EXIT
+          curl_exit=0
+          metrics=$(curl --silent --show-error --retry 2 --retry-delay 3 --retry-all-errors \
+            --connect-timeout 12 --max-time 85 --retry-max-time 165 \
+            --output "$response_file" --write-out '%{http_code} %{time_total}' "$HEALTH_URL") || curl_exit=$?
+          read -r status duration <<< "$metrics"
+          payload=$(jq -c '{status, database, revision}' "$response_file" 2>/dev/null || true)
+          {
+            echo '## Disponibilidad de U3 Tareas'
+            echo "- Fecha UTC: $(date -u +'%Y-%m-%d %H:%M:%S')"
+            echo "- Ruta: $HEALTH_URL"
+            echo "- Estado HTTP: ${status:-sin respuesta}"
+            echo "- Tiempo de respuesta: ${duration:-sin medición} s"
+            echo "- Respuesta: $payload"
+          } | tee -a "$GITHUB_STEP_SUMMARY"
+          test "$curl_exit" = 0
+          test "$status" = 200
+          jq -e '.status == "ok" and .database == "sqlite" and (.revision | length > 0)' "$response_file" >/dev/null
